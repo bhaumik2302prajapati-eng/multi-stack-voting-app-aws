@@ -1,0 +1,26 @@
+- name: Install and start Docker
+  hosts: all
+  become: true
+  tasks:
+    - name: Install Docker and pip
+      ansible.builtin.dnf:
+        name:
+          - docker
+          - python3-pip
+        state: present
+
+    - name: Install the Python Docker SDK (needed by Ansible's docker modules)
+      ansible.builtin.pip:
+        name: docker==5.0.3
+
+    - name: Start and enable Docker
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Let ec2-user run docker without sudo
+      ansible.builtin.user:
+        name: ec2-user
+        groups: docker
+        append: true

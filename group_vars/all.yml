@@ -1,0 +1,9 @@
+dockerhub_user: bhaumik972412
+
+# Private IPs from Terraform (instance B and C)
+backend_private_ip: 10.0.2.33
+db_private_ip: 10.0.2.29
+
+db_user: postgres
+db_password: qwertzu
+db_name: postgres

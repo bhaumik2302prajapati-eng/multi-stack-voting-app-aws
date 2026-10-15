@@ -1,0 +1,106 @@
+- name: Database (PostgreSQL) on instance C
+  hosts: db
+  become: true
+  tasks:
+    - name: Pull the postgres image
+      community.docker.docker_image:
+        name: postgres:15-alpine
+        source: pull
+
+    - name: Run postgres
+      community.docker.docker_container:
+        name: postgres
+        image: postgres:15-alpine
+        state: started
+        restart_policy: unless-stopped
+        env:
+          POSTGRES_USER: "{{ db_user }}"
+          POSTGRES_PASSWORD: "{{ db_password }}"
+          POSTGRES_DB: "{{ db_name }}"
+        ports:
+          - "5432:5432"
+        volumes:
+          - pgdata:/var/lib/postgresql/data
+
+- name: Redis and Worker on instance B
+  hosts: backend
+  become: true
+  tasks:
+    - name: Create a docker network so worker can reach redis by name
+      community.docker.docker_network:
+        name: votenet
+
+    - name: Pull images
+      community.docker.docker_image:
+        name: "{{ item }}"
+        source: pull
+        force_source: true
+      loop:
+        - redis:alpine
+        - "{{ dockerhub_user }}/worker:latest"
+
+    - name: Run redis
+      community.docker.docker_container:
+        name: redis
+        image: redis:alpine
+        state: started
+        restart_policy: unless-stopped
+        networks:
+          - name: votenet
+        ports:
+          - "6379:6379"
+
+    - name: Run worker
+      community.docker.docker_container:
+        name: worker
+        image: "{{ dockerhub_user }}/worker:latest"
+        state: started
+        restart_policy: unless-stopped
+        networks:
+          - name: votenet
+        env:
+          REDIS_HOST: redis
+          DB_HOST: "{{ db_private_ip }}"
+          DB_USERNAME: "{{ db_user }}"
+          DB_PASSWORD: "{{ db_password }}"
+          DB_NAME: "{{ db_name }}"
+
+- name: Vote and Result on instance A
+  hosts: frontend
+  become: true
+  tasks:
+    - name: Pull images
+      community.docker.docker_image:
+        name: "{{ dockerhub_user }}/{{ item }}:latest"
+        source: pull
+        force_source: true
+      loop:
+        - vote
+        - result
+
+    - name: Run vote
+      community.docker.docker_container:
+        name: vote
+        image: "{{ dockerhub_user }}/vote:latest"
+        state: started
+        restart_policy: unless-stopped
+        env:
+          REDIS_HOST: "{{ backend_private_ip }}"
+          REDIS_PORT: "6379"
+        ports:
+          - "8080:80"
+
+    - name: Run result
+      community.docker.docker_container:
+        name: result
+        image: "{{ dockerhub_user }}/result:latest"
+        state: started
+        restart_policy: unless-stopped
+        env:
+          PG_HOST: "{{ db_private_ip }}"
+          PG_PORT: "5432"
+          PG_USER: "{{ db_user }}"
+          PG_PASSWORD: "{{ db_password }}"
+          PG_DATABASE: "{{ db_name }}"
+        ports:
+          - "8081:80"

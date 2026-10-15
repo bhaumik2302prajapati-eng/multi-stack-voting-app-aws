@@ -1,0 +1,14 @@
+---
+- name: Verify voting application servers
+  hosts: all
+  become: true
+
+  tasks:
+    - name: Display server hostname
+      ansible.builtin.command: hostname
+      register: server_hostname
+      changed_when: false
+
+    - name: Print server hostname
+      ansible.builtin.debug:
+        msg: "Connected to {{ server_hostname.stdout }}"
